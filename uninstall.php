@@ -1,7 +1,7 @@
 <?php
 /**
- * Removes the plugin's settings. Contact messages, newsletter subscribers, and the API keys and
- * webhooks in WooCommerce are the site's own data, so they stay.
+ * Removes the plugin's settings. Contact messages, newsletter subscribers, wishlists, and the API keys
+ * and webhooks in WooCommerce are the site's own data, so they stay.
  *
  * @package Headless_Commerce_Kit
  */

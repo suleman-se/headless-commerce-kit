@@ -28,6 +28,7 @@ class Settings {
 		'jwt_login'              => 1,
 		'signup'                 => 1,
 		'password_reset'         => 1,
+		'wishlist'               => 1,
 		'newsletter'             => 0,
 		'contact'                => 0,
 		'category_webhooks'      => 1,
@@ -74,6 +75,8 @@ class Settings {
 		'token_days'             => array( 7, 1, 365 ),
 		'reset_per_hour'         => array( 3, 1, 20 ),
 		'min_password'           => array( 8, 8, 64 ),
+		// WooCommerce's API gives a storefront 100 products at a time.
+		'wishlist_size'          => array( 100, 1, 100 ),
 		'contact_per_hour'       => array( 5, 1, 100 ),
 		'visitor_per_hour'       => array( 20, 1, 1000 ),
 		'post_revisions_limit'   => array( 5, 1, 50 ),
@@ -242,7 +245,8 @@ class Settings {
 			}
 		}
 		foreach ( self::NUMBERS as $key => list( , $lowest, $highest ) ) {
-			if ( isset( $input[ $key ] ) ) {
+			// An emptied field keeps the saved number: as a 0 it would become the lowest one.
+			if ( isset( $input[ $key ] ) && '' !== $input[ $key ] ) {
 				$clean[ $key ] = min( $highest, max( $lowest, absint( $input[ $key ] ) ) );
 			}
 		}

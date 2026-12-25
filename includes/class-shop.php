@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Contact details and social links from the settings, and from WooCommerce the ways to pay that are
- * switched on, the bank accounts customers can transfer to, and what delivery costs.
+ * switched on, the bank accounts customers can transfer to, and what delivery costs. Also whether there is a wishlist.
  */
 class Shop {
 
@@ -58,7 +58,7 @@ class Shop {
 			return array_filter(
 				(array) $settings,
 				static function ( $value, $key ) {
-					return 0 === strpos( $key, 'shop_' ) && '' !== $value;
+					return ( 0 === strpos( $key, 'shop_' ) || 'wishlist' === $key ) && '' !== $value;
 				},
 				ARRAY_FILTER_USE_BOTH
 			);
@@ -124,6 +124,7 @@ class Shop {
 				'social'          => $social,
 				'payment_methods' => self::payment_methods(),
 				'delivery'        => self::delivery(),
+				'wishlist'        => Settings::is_on( 'wishlist' ),
 			)
 		);
 	}

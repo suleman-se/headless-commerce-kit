@@ -62,7 +62,19 @@ class Guard {
 	 */
 	public static function check_storefront( $request ) {
 		self::keep_out_of_caches();
-		if ( ! Settings::is_on( 'require_storefront_key' ) || self::has_storefront_key( $request ) ) {
+		return Settings::is_on( 'require_storefront_key' ) ? self::check_storefront_key( $request ) : true;
+	}
+
+	/**
+	 * Permission check of the endpoints where the request says which customer it is about. Without the key anybody could
+	 * name any customer, so they need it even while it is switched off for the others.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return true|WP_Error
+	 */
+	public static function check_storefront_key( $request ) {
+		self::keep_out_of_caches();
+		if ( self::has_storefront_key( $request ) ) {
 			return true;
 		}
 		return new WP_Error( 'storefront_key_required', __( 'This endpoint only answers the storefront.', 'headless-commerce-kit' ), array( 'status' => 401 ) );

@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Headless Commerce Kit
- * Description: Runs WordPress and WooCommerce as the backend of a headless storefront (Next.js, React, Vue): one page to connect it, sign-up, login, password reset, newsletter, contact form, shop details, product and category webhooks, and a backend-only mode.
- * Version: 1.2.0
+ * Description: Runs WordPress and WooCommerce as the backend of a headless storefront (Next.js, React, Vue): one page to connect it, sign-up, login, password reset, wishlist, newsletter, contact form, shop details, product and category webhooks, and a backend-only mode.
+ * Version: 1.3.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * WC requires at least: 7.4
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HCK_VERSION', '1.2.0' );
+define( 'HCK_VERSION', '1.3.0' );
 define( 'HCK_FILE', __FILE__ );
 
 require_once __DIR__ . '/includes/class-settings.php';
@@ -34,13 +34,13 @@ require_once __DIR__ . '/includes/class-cors.php';
 require_once __DIR__ . '/includes/class-jwt-login.php';
 require_once __DIR__ . '/includes/class-signup.php';
 require_once __DIR__ . '/includes/class-password-reset.php';
+require_once __DIR__ . '/includes/class-wishlist.php';
 require_once __DIR__ . '/includes/class-newsletter.php';
 require_once __DIR__ . '/includes/class-subscribers-page.php';
 require_once __DIR__ . '/includes/class-contact.php';
 require_once __DIR__ . '/includes/class-shop.php';
 require_once __DIR__ . '/includes/class-category-webhooks.php';
 require_once __DIR__ . '/includes/class-product-webhooks.php';
-require_once __DIR__ . '/includes/class-wishlist.php';
 require_once __DIR__ . '/includes/class-lock.php';
 require_once __DIR__ . '/includes/class-performance.php';
 require_once __DIR__ . '/includes/class-connection.php';
@@ -56,6 +56,7 @@ function boot() {
 		'jwt_login'         => Jwt_Login::class,
 		'signup'            => Signup::class,
 		'password_reset'    => Password_Reset::class,
+		'wishlist'          => Wishlist::class,
 		'newsletter'        => Newsletter::class,
 		'contact'           => Contact::class,
 		'shop_details'      => Shop::class,
@@ -71,7 +72,6 @@ function boot() {
 
 	Dev_Mode::init();
 	Product_Webhooks::init();
-	Wishlist::init();
 
 	if ( is_admin() ) {
 		Admin_Page::init();

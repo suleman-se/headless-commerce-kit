@@ -4,8 +4,8 @@ A WordPress plugin that makes WordPress and WooCommerce the backend of a headles
 Vue or anything else that can make a web request.
 
 It adds what a storefront needs and WooCommerce's own API leaves out: sign-in and sign-up for customers, password reset,
-newsletter, contact form, shop details, and signed messages when something changes. Everything is set on one page in
-WordPress. No code, and nothing to add to `wp-config.php`.
+wishlist, newsletter, contact form, shop details, and signed messages when something changes. Everything is set on one page
+in WordPress. No code, and nothing to add to `wp-config.php`.
 
 - [What you need](#what-you-need)
 - [Install](#install)
@@ -31,7 +31,6 @@ WordPress. No code, and nothing to add to `wp-config.php`.
 - WooCommerce is needed for sign-up, cart, checkout, payments, delivery and webhooks. The rest works without it.
 - A live site needs `https`: WooCommerce accepts its API keys over `https` only.
 - Your storefront needs a server part, such as a Next.js route. The keys must never reach the browser.
-- Optional: with the TI WooCommerce Wishlist plugin, customers who only use your storefront get a wishlist too.
 
 ## Install
 
@@ -113,6 +112,9 @@ All start with `https://your-wordpress/wp-json`.
 | `POST /wp/v2/subscribe`, or `/wc/v3/subscribe` | `email` | `success`, `message` |
 | `POST /wc/v3/contact` | `name`, `email`, `comment`, and `phone` if you like | `success`, `message` |
 | `GET /hck/v1/shop` | | See [Shop details](#shop-details) |
+| `GET /hck/v1/wishlist/{customer}` | | See [Wishlist](#wishlist) |
+| `POST /hck/v1/wishlist/{customer}/{product}` | | The same, with the product added |
+| `DELETE /hck/v1/wishlist/{customer}/{product}` | | The same, without the product |
 
 The `token` tells your storefront who signed in. It does not sign the customer in to WordPress's API. Keep it, or a session
 of your own, in a cookie that scripts cannot read. PHP code can check a token with
@@ -129,8 +131,8 @@ of your own, in a cookie that scripts cannot read. PHP code can check a token wi
 | `400` | `missing_credentials`, `invalid_email`, `weak_password`, `missing_parameters`, `invalid_key`, `invalid_message`, `message_too_long`, `account_not_made` |
 | `401` | `storefront_key_required` |
 | `403` | `invalid_credentials`. Also for staff, who sign in at WordPress itself |
-| `404` | `rest_no_route`: this feature is switched off |
-| `409` | `email_exists` |
+| `404` | `rest_no_route`: this feature is switched off. `customer_not_found`, `product_not_found` |
+| `409` | `email_exists`, `wishlist_full` |
 | `429` | `too_many_attempts`, `too_many_requests`, `too_many_messages` |
 | `500`, `503` | `message_not_saved`, `woocommerce_missing` |
 
@@ -165,7 +167,8 @@ the rest from WooCommerce's settings for payments and shipping.
       ]
     }
   ],
-  "delivery": { "price": 250, "free_from": 10000 }
+  "delivery": { "price": 250, "free_from": 10000 },
+  "wishlist": true
 }
 ```
 
@@ -177,6 +180,29 @@ the rest from WooCommerce's settings for payments and shipping.
 - `delivery` is what a flat rate costs in the shop's own country, and the order value from which it is free. It is `null` when
   WooCommerce has no fixed price, and `free_from` is `null` when delivery is never free.
 - `network` is `facebook`, `instagram`, `tiktok`, `youtube`, `x` or `whatsapp`.
+- `wishlist` says whether the wishlist is switched on. When it is `false`, don't show hearts and links to it.
+
+### Wishlist
+
+The products a signed-in customer saved for later. They are kept with the customer's account, so the list is the same on
+every device. Every answer is the whole list, the newest first:
+
+```json
+[
+  { "product_id": 24, "date_added": "2026-01-31T09:30:00Z" },
+  { "product_id": 10, "date_added": "2026-01-28T17:05:12Z" }
+]
+```
+
+- **Take `{customer}` from your own session, never from the browser.** It is the `user_id` that sign-in gave you. WordPress
+  believes what your storefront says, so a customer id from the browser would open anybody's list. For the same reason these
+  addresses always need the storefront key, even if you switch it off for the others.
+- Get the products themselves from WooCommerce: `GET /wc/v3/products?include=24,10`.
+- Adding a product twice, or removing one that is not on the list, is no error.
+- A product that is taken out of the shop leaves the list, and comes back when you publish it again.
+- `product_not_found` and `wishlist_full` have a `message` written for customers. You set how many products fit on a list on
+  the Features tab: up to 100, as many as WooCommerce gives at a time.
+- For a product with sizes, use the id of the product, not that of the size.
 
 ## The cart
 
@@ -194,7 +220,7 @@ When something changes, WordPress sends a message to your webhook URL, so your s
 |---|---|---|
 | `product.created`, `product.updated`, `product.deleted` | A product changed, also when a sale changes its stock | WooCommerce's own |
 | `product_category.created`, `product_category.updated`, `product_category.deleted` | A product category changed. For a new slug, `deleted` is sent for the old one too | `id`, `name`, `slug`, `parent`, `description`, `count` |
-| `shop.updated` | A contact detail, a social link or the price of delivery changed | `id`: always `0` |
+| `shop.updated` | A contact detail, a social link or the price of delivery changed, or the wishlist was switched on or off | `id`: always `0` |
 | `headless_commerce_kit.test` | Somebody pressed **Send a test** | `id`: always `0` |
 
 Every message is signed. Check that before you believe it:
@@ -231,7 +257,7 @@ Under **Settings → Headless Commerce Kit**:
 | Tab | What you set there |
 |---|---|
 | Connect | Addresses, keys, the settings file, webhooks, and development mode |
-| Features | Switch sign-in, sign-up, password reset, newsletter, contact form and shop details on or off |
+| Features | Switch sign-in, sign-up, password reset, wishlist, newsletter, contact form and shop details on or off |
 | Shop details | Phone, email, address, opening hours, social links. Shows what WooCommerce says about payment and delivery |
 | Emails | Your own welcome and password reset emails |
 | Protection | How many attempts are allowed, and for how long an account is locked |
@@ -242,7 +268,7 @@ Newsletter, contact form and backend-only mode start switched off. The lists are
 
 ## Security
 
-- All of the plugin's addresses need the storefront key.
+- All of the plugin's addresses need the storefront key. You can switch that off, but never for wishlists.
 - Only the addresses on your list may read the API from a browser. A live site takes only `https` ones.
 - Sign-in and password reset are for customers. Administrators and other staff use WordPress's own login.
 - Wrong passwords lock an account's storefront login for a while, and one visitor can only try so often.
@@ -313,8 +339,8 @@ To keep a key out of the database, set it in `wp-config.php`: `HCK_STOREFRONT_KE
   what changed to the changelog there.
 - `readme.txt` is the text for wordpress.org and WordPress's own plugin page. When behaviour changes, change both.
 
-Deleting the plugin removes its settings and keys. Contact messages, newsletter subscribers, and the API keys and webhooks in
-WooCommerce stay.
+Deleting the plugin removes its settings and keys. Contact messages, newsletter subscribers, wishlists, and the API keys and
+webhooks in WooCommerce stay. A customer's wishlist is deleted with their account.
 
 ## License
 

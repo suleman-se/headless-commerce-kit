@@ -34,6 +34,9 @@ class Category_Webhooks {
 		add_action( 'created_product_cat', array( __CLASS__, 'created' ) );
 		add_action( 'edited_product_cat', array( __CLASS__, 'edited' ) );
 		add_action( 'delete_product_cat', array( __CLASS__, 'deleted' ), 10, 3 );
+		foreach ( array( 'added_term_meta', 'updated_term_meta', 'deleted_term_meta' ) as $hook ) {
+			add_action( $hook, array( __CLASS__, 'picture_changed' ), 10, 3 );
+		}
 	}
 
 	/**
@@ -84,6 +87,24 @@ class Category_Webhooks {
 	}
 
 	/**
+	 * Sends `updated` when only a category's picture changed, such as by an app.
+	 *
+	 * @param int|int[] $meta_id Id of the field.
+	 * @param int       $term_id Its term.
+	 * @param string    $key     Its name.
+	 */
+	public static function picture_changed( $meta_id, $term_id, $key ) {
+		// While a category is being saved, edited() sends the message: here it still has its old name.
+		if ( 'thumbnail_id' !== $key || isset( self::$old_slugs[ $term_id ] ) ) {
+			return;
+		}
+		$term = get_term( $term_id, 'product_cat' );
+		if ( $term instanceof WP_Term ) {
+			self::send( 'updated', $term );
+		}
+	}
+
+	/**
 	 * Sends `deleted`. The term is gone by now, so it reads the copy WordPress passes.
 	 *
 	 * @param int     $term_id      Deleted term.
@@ -97,13 +118,13 @@ class Category_Webhooks {
 	}
 
 	/**
-	 * Tells the storefront about a change.
+	 * Tells the storefront about a change, when everything about it is saved.
 	 *
 	 * @param string  $action created, updated or deleted.
 	 * @param WP_Term $term   The category.
 	 */
 	private static function send( $action, $term ) {
-		Webhook::send(
+		Webhook::send_later(
 			'product_category.' . $action,
 			array(
 				'id'          => $term->term_id,

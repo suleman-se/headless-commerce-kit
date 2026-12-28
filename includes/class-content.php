@@ -29,10 +29,18 @@ class Content {
 		add_action( 'after_setup_theme', array( __CLASS__, 'add_menu_places' ) );
 		add_action( 'init', array( __CLASS__, 'add_page_summary' ) );
 
-		foreach ( array( 'wp_update_nav_menu', 'wp_update_nav_menu_item', 'wp_delete_nav_menu', 'delete_attachment', 'woocommerce_attribute_updated', 'woocommerce_attribute_deleted' ) as $hook ) {
+		// Menus and the home page have the names, addresses and order of categories.
+		foreach ( array( 'wp_update_nav_menu', 'wp_update_nav_menu_item', 'wp_delete_nav_menu', 'switch_theme', 'edited_product_cat', 'delete_product_cat', 'woocommerce_attribute_updated', 'woocommerce_attribute_deleted' ) as $hook ) {
 			add_action( $hook, array( Shop::class, 'changed' ), 10, 0 );
 		}
-		add_action( 'transition_post_status', array( __CLASS__, 'page_changed' ), 10, 3 );
+		foreach ( array( 'edit_attachment', 'delete_attachment' ) as $hook ) {
+			add_action( $hook, array( __CLASS__, 'picture_changed' ) );
+		}
+		foreach ( array( 'created_term', 'edited_term', 'delete_term', 'woocommerce_after_set_term_order' ) as $hook ) {
+			add_action( $hook, array( __CLASS__, 'term_changed' ), 10, 3 );
+		}
+		add_action( 'transition_post_status', array( __CLASS__, 'status_changed' ), 10, 3 );
+		add_action( 'post_updated', array( __CLASS__, 'post_changed' ), 10, 3 );
 		add_action( 'deleted_post', array( __CLASS__, 'post_deleted' ), 10, 2 );
 	}
 
@@ -62,9 +70,84 @@ class Content {
 	 * @param string   $before Status before.
 	 * @param \WP_Post $post   The post.
 	 */
-	public static function page_changed( $after, $before, $post ) {
-		if ( 'page' === $post->post_type && in_array( 'publish', array( $after, $before ), true ) ) {
+	public static function status_changed( $after, $before, $post ) {
+		if ( ! in_array( 'publish', array( $after, $before ), true ) ) {
+			return;
+		}
+		// The trash gives a page another slug. post_changed() tells about the one it had.
+		if ( 'page' === $post->post_type && 'trash' !== $after ) {
 			self::send_page( $post );
+		}
+		if ( $after !== $before ) {
+			self::menu_changed( $post->ID );
+		}
+	}
+
+	/**
+	 * Tells the storefront about the old address of a page that has a new one, and about a new name in the menus.
+	 *
+	 * @param int      $id     Id.
+	 * @param \WP_Post $after  The post now.
+	 * @param \WP_Post $before The post before.
+	 */
+	public static function post_changed( $id, $after, $before ) {
+		$moved = $after->post_name !== $before->post_name;
+		if ( $moved && 'page' === $before->post_type && 'publish' === $before->post_status ) {
+			self::send_page( $before );
+		}
+		if ( $moved || $after->post_title !== $before->post_title ) {
+			self::menu_changed( $id );
+		}
+	}
+
+	/**
+	 * Tells the storefront to read the shop's details again, when a page or product is in a menu or is one of WooCommerce's pages.
+	 *
+	 * @param int $id Its id.
+	 */
+	private static function menu_changed( $id ) {
+		if ( in_array( (int) $id, self::shop_pages(), true ) || wp_get_associated_nav_menu_items( $id ) ) {
+			Shop::changed();
+		}
+	}
+
+	/**
+	 * Tells the storefront when one of the shop's own pictures changes, such as the description of its logo.
+	 *
+	 * @param int $id The picture.
+	 */
+	public static function picture_changed( $id ) {
+		$pictures   = wp_list_pluck( Settings::get( 'home_slides' ), 'image' );
+		$pictures[] = Settings::get( 'shop_logo' );
+		$pictures[] = Settings::get( 'shop_share_image' );
+		$pictures[] = get_theme_mod( 'custom_logo' );
+		foreach ( array( 'site_logo', 'site_icon', 'woocommerce_placeholder_image' ) as $option ) {
+			$pictures[] = get_option( $option );
+		}
+		if ( in_array( (int) $id, array_map( 'intval', $pictures ), true ) ) {
+			Shop::changed();
+		}
+	}
+
+	/**
+	 * Tells the storefront when a choice of an attribute changes, such as the name of a colour, or the order of the choices or
+	 * the categories.
+	 *
+	 * @param int|\WP_Term $term     The term.
+	 * @param int          $ignored  Its other id, or its place.
+	 * @param string       $taxonomy Its taxonomy.
+	 */
+	public static function term_changed( $term, $ignored, $taxonomy ) {
+		if ( 'product_cat' === $taxonomy && doing_action( 'woocommerce_after_set_term_order' ) ) {
+			Shop::changed();
+		} elseif ( function_exists( 'taxonomy_is_product_attribute' ) && taxonomy_is_product_attribute( $taxonomy ) ) {
+			Webhook::send_later(
+				'product_attribute.updated',
+				array(
+					'id'   => wc_attribute_taxonomy_id_by_name( $taxonomy ),
+					'slug' => preg_replace( '/^pa_/', '', $taxonomy ),
+				)
+			);
 		}
 	}
 

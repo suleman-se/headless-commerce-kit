@@ -24,11 +24,46 @@ class Product_Webhooks {
 	const TOPICS = array( 'product.created', 'product.updated', 'product.deleted' );
 
 	/**
+	 * Runs when a product appears in the shop or leaves it, because its status changed.
+	 */
+	const STATUS_HOOK = 'hck_product_status_changed';
+
+	/**
 	 * Hooks the module.
 	 */
 	public static function init() {
 		add_action( 'add_option_' . Settings::OPTION, array( __CLASS__, 'sync' ), 10, 0 );
 		add_action( 'update_option_' . Settings::OPTION, array( __CLASS__, 'sync' ), 10, 0 );
+		add_filter( 'woocommerce_webhook_topic_hooks', array( __CLASS__, 'add_status_hook' ) );
+		add_action( 'transition_post_status', array( __CLASS__, 'status_changed' ), 10, 3 );
+	}
+
+	/**
+	 * Makes WooCommerce send `product.updated` for a new status too. By itself it only does so when a product is saved, and
+	 * WordPress publishes a scheduled one without saving it.
+	 *
+	 * @param array $hooks Hooks by topic.
+	 * @return array
+	 */
+	public static function add_status_hook( $hooks ) {
+		$hooks['product.updated'][] = self::STATUS_HOOK;
+		return $hooks;
+	}
+
+	/**
+	 * Runs the hook. For new products and the trash WooCommerce has topics of its own.
+	 *
+	 * @param string   $after  Status now.
+	 * @param string   $before Status before.
+	 * @param \WP_Post $post   The post.
+	 */
+	public static function status_changed( $after, $before, $post ) {
+		if ( 'product' !== $post->post_type || $after === $before || ! in_array( 'publish', array( $after, $before ), true ) ) {
+			return;
+		}
+		if ( ! array_intersect( array( 'new', 'auto-draft', 'trash' ), array( $after, $before ) ) ) {
+			do_action( self::STATUS_HOOK, $post->ID ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- Starts with "hck_".
+		}
 	}
 
 	/**

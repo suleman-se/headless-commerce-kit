@@ -261,7 +261,10 @@ Under **Settings → Headless Commerce Kit**:
 | Shop details | Phone, email, address, opening hours, social links. Shows what WooCommerce says about payment and delivery |
 | Emails | Your own welcome and password reset emails |
 | Protection | How many attempts are allowed, and for how long an account is locked |
-| Backend-only mode | Close WordPress's own public pages, and send visitors to your storefront |
+| Backend-only mode | Close WordPress's own public pages, and send visitors to your storefront. With **Product page** filled in, a product's link opens that product there |
+
+**Product page** is the path of one product on your storefront, with `{id}` for its number or `{slug}` for its name in links, such as
+`/product/{id}`. What comes after the `?` in a link, such as `utm_source`, goes along.
 
 Newsletter, contact form and backend-only mode start switched off. The lists are under **Tools → Newsletter subscribers** and
 **Tools → Contact messages**.

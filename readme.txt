@@ -4,7 +4,7 @@ Tags: headless, woocommerce, cors, rest-api, nextjs
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -34,7 +34,7 @@ Each can be switched on or off.
 * **Shop details**: phone, address, opening hours and social links, and from WooCommerce the ways to pay that are switched on, their descriptions and instructions, your bank accounts and what delivery costs. Your storefront reads them, so you change them here and not in its code.
 * **Webhooks**: tell your storefront when a product, category, shop detail or delivery price changes. The plugin sets up WooCommerce's product webhooks, and sends the category ones WooCommerce does not have.
 * **Emails**: write your own welcome and password reset emails.
-* **Backend-only mode**: closes WordPress's own public pages, redirects visitors to your storefront, and switches off features a headless site does not use. Off at first.
+* **Backend-only mode**: closes WordPress's own public pages, redirects visitors to your storefront (a product's link to that product, when you fill in where your storefront shows it), and switches off features a headless site does not use. Off at first.
 * **Development mode**: lets a WordPress and a storefront on your own computer work together over http.
 
 WooCommerce 7.4 or newer is needed for the cart, checkout, sign-up, payments, delivery and webhooks. The rest works without it.
@@ -149,6 +149,9 @@ Its settings are removed. Contact messages, newsletter subscribers and wishlists
 Keep the values from the settings file, and change the names to the ones it reads.
 
 == Changelog ==
+
+= 1.4.0 =
+* New: a product's link in WordPress can open that product on your storefront, not its start page. Fill in **Product page** on the Backend-only mode tab.
 
 = 1.3.0 =
 * New: a wishlist for signed-in customers, kept with their account. Switch it on or off, and choose how many products fit on it, on the Features tab.

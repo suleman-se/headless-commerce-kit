@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Headless Commerce Kit
  * Description: Runs WordPress and WooCommerce as the backend of a headless storefront (Next.js, React, Vue): one page to connect it, sign-up, login, password reset, wishlist, newsletter, contact form, shop details, product and category webhooks, and a backend-only mode.
- * Version: 1.3.0
+ * Version: 1.4.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * WC requires at least: 7.4
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'HCK_VERSION', '1.3.0' );
+define( 'HCK_VERSION', '1.4.0' );
 define( 'HCK_FILE', __FILE__ );
 
 require_once __DIR__ . '/includes/class-settings.php';

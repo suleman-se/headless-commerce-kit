@@ -292,6 +292,7 @@ class Admin_Page {
 		self::heading( __( 'Backend-only mode', 'headless-commerce-kit' ), __( 'Closes the public pages of this WordPress site. The other options on this page apply only while it is on.', 'headless-commerce-kit' ) );
 		self::checkbox( 'lock', __( 'Backend-only mode', 'headless-commerce-kit' ), __( 'Close the public pages', 'headless-commerce-kit' ) );
 		self::checkbox( 'redirect_enabled', __( 'Redirect', 'headless-commerce-kit' ), __( 'Send visitors to the frontend URL instead of showing a 404 page', 'headless-commerce-kit' ) );
+		self::text( 'product_page', __( 'Product page', 'headless-commerce-kit' ), '/product/{id}', __( 'Where your storefront shows one product, with {id} for its number or {slug} for its name in links. The redirect then opens that product. Empty: it opens the frontend URL.', 'headless-commerce-kit' ) );
 		self::text( 'custom_message_title', __( '404 page title', 'headless-commerce-kit' ), $texts['title'] );
 		self::text( 'custom_message_heading', __( '404 page heading', 'headless-commerce-kit' ), $texts['heading'] );
 		self::textarea( 'custom_message_description', __( '404 page text', 'headless-commerce-kit' ), $texts['description'] );

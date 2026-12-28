@@ -110,7 +110,7 @@ class Settings {
 	 * @return array
 	 */
 	public static function defaults() {
-		$empty = array_merge( self::URLS, self::EMAILS, self::LINES, self::TEXTS, array( 'webhook_secret', 'shop_whatsapp' ) );
+		$empty = array_merge( self::URLS, self::EMAILS, self::LINES, self::TEXTS, array( 'webhook_secret', 'shop_whatsapp', 'product_page' ) );
 
 		return self::FLAGS + array_map( 'current', self::NUMBERS ) + array_fill_keys( $empty, '' ) + array( 'allowed_origins' => array() );
 	}
@@ -271,6 +271,9 @@ class Settings {
 		if ( isset( $input['shop_whatsapp'] ) ) {
 			$clean['shop_whatsapp'] = self::sanitize_whatsapp( $input['shop_whatsapp'], $clean['shop_whatsapp'] );
 		}
+		if ( isset( $input['product_page'] ) ) {
+			$clean['product_page'] = self::sanitize_product_page( $input['product_page'], $clean['product_page'] );
+		}
 
 		// An empty field means "keep the saved one". The storefront compares the secret byte for
 		// byte: only control characters are removed.
@@ -312,6 +315,23 @@ class Settings {
 			return $saved;
 		}
 		return trim( $number );
+	}
+
+	/**
+	 * Cleans the path of the storefront's product pages. Without a placeholder every product would lead to the same page.
+	 *
+	 * @param string $path  Submitted path.
+	 * @param string $saved The saved one, kept when the new one cannot work.
+	 * @return string
+	 */
+	private static function sanitize_product_page( $path, $saved ) {
+		$path = preg_replace( '/\s/', '', sanitize_text_field( $path ) );
+
+		if ( '' !== $path && ( '/' !== $path[0] || ! preg_match( '/\{(id|slug)\}/', $path ) ) ) {
+			self::report( 'hck_invalid_product_page', __( 'The product page was not saved. Start it with a slash and put {id} or {slug} in it, such as /product/{id}.', 'headless-commerce-kit' ) );
+			return $saved;
+		}
+		return $path;
 	}
 
 	/**

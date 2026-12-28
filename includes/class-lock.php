@@ -73,12 +73,40 @@ class Lock {
 		if ( Settings::is_on( 'redirect_enabled' ) && $frontend && Settings::normalize_origin( $frontend ) !== Settings::normalize_origin( home_url() ) ) {
 			// Not wp_safe_redirect(): it refuses other hosts, and would send visitors to wp-admin.
 			// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- the administrator sets this URL.
-			wp_redirect( $frontend, 301 );
+			wp_redirect( self::storefront_page( $frontend, $path ), 301 );
 			exit;
 		}
 
 		self::show_closed_page();
 		exit;
+	}
+
+	/**
+	 * Where a visitor goes: the product they asked for, when the settings say where the storefront shows it, or the
+	 * storefront's own start page.
+	 *
+	 * @param string $frontend Address of the storefront.
+	 * @param string $path     Requested path, with its query.
+	 * @return string
+	 */
+	private static function storefront_page( $frontend, $path ) {
+		$page    = Settings::get( 'product_page' );
+		$product = get_queried_object();
+		if ( ! $page || ! is_singular( 'product' ) || 'publish' !== get_post_status( $product ) ) {
+			return $frontend;
+		}
+
+		$url = untrailingslashit( $frontend ) . strtr(
+			$page,
+			array(
+				'{id}'   => $product->ID,
+				'{slug}' => $product->post_name,
+			)
+		);
+
+		// Advertisements and newsletters add to a link where the visitor came from, and WooCommerce the chosen size.
+		$query = (string) wp_parse_url( $path, PHP_URL_QUERY );
+		return '' === $query ? $url : $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . $query;
 	}
 
 	/**

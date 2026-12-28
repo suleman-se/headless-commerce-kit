@@ -12,8 +12,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Contact details and social links from the settings, and from WooCommerce the ways to pay that are
- * switched on, the bank accounts customers can transfer to, and what delivery costs. Also whether there is a wishlist.
+ * Contact details and social links from the settings, and from WooCommerce the ways to pay that are switched on, the bank
+ * accounts customers can transfer to, what delivery costs, and how to write prices and addresses. Also which features are
+ * on, and what Content adds.
  */
 class Shop {
 
@@ -22,50 +23,46 @@ class Shop {
 	const ACCOUNT_FIELDS = array( 'account_name', 'account_number', 'bank_name', 'sort_code', 'iban', 'bic' );
 
 	/**
+	 * Settings of WordPress and WooCommerce that are in the answer.
+	 */
+	const OPTIONS = array(
+		'blogname',
+		'blogdescription',
+		'site_icon',
+		'site_logo',
+		'woocommerce_currency',
+		'woocommerce_currency_pos',
+		'woocommerce_price_thousand_sep',
+		'woocommerce_price_decimal_sep',
+		'woocommerce_price_num_decimals',
+		'woocommerce_default_country',
+		'woocommerce_placeholder_image',
+		'woocommerce_shop_page_id',
+		'woocommerce_cart_page_id',
+		'woocommerce_checkout_page_id',
+		'woocommerce_myaccount_page_id',
+	);
+
+	/**
 	 * Hooks the module.
 	 */
 	public static function init() {
 		add_action( 'rest_api_init', array( __CLASS__, 'register_routes' ) );
-		add_action( 'update_option_' . Settings::OPTION, array( __CLASS__, 'tell_storefront' ), 20, 2 );
 		// WooCommerce renews this whenever a delivery zone, method or price changes.
-		add_action( 'set_transient_shipping-transient-version', array( __CLASS__, 'delivery_changed' ) );
-	}
-
-	/**
-	 * Tells the storefront that delivery may cost something else now. Once, however much was changed.
-	 */
-	public static function delivery_changed() {
-		if ( ! has_action( 'shutdown', array( __CLASS__, 'send_update' ) ) ) {
-			add_action( 'shutdown', array( __CLASS__, 'send_update' ) );
+		add_action( 'set_transient_shipping-transient-version', array( __CLASS__, 'changed' ), 10, 0 );
+		// A theme's settings hold the menus' places and its logo.
+		foreach ( array_merge( self::OPTIONS, array( Settings::OPTION, 'theme_mods_' . get_option( 'stylesheet' ) ) ) as $option ) {
+			add_action( 'update_option_' . $option, array( __CLASS__, 'changed' ), 10, 0 );
+			add_action( 'add_option_' . $option, array( __CLASS__, 'changed' ), 10, 0 );
 		}
+		Content::init();
 	}
 
 	/**
-	 * Sends the webhook that makes the storefront read the shop's details again.
+	 * Sends the webhook that makes the storefront read the shop's details again. Once, however much was changed.
 	 */
-	public static function send_update() {
-		Webhook::send( 'shop.updated', array( 'id' => 0 ) );
-	}
-
-	/**
-	 * Tells the storefront when a shop detail changed, so it does not keep showing the old one.
-	 *
-	 * @param mixed $before Settings before.
-	 * @param mixed $after  Settings now.
-	 */
-	public static function tell_storefront( $before, $after ) {
-		$details = static function ( $settings ) {
-			return array_filter(
-				(array) $settings,
-				static function ( $value, $key ) {
-					return ( 0 === strpos( $key, 'shop_' ) || 'wishlist' === $key ) && '' !== $value;
-				},
-				ARRAY_FILTER_USE_BOTH
-			);
-		};
-		if ( $details( $before ) !== $details( $after ) ) {
-			self::send_update();
-		}
+	public static function changed() {
+		Webhook::send_later( 'shop.updated', array( 'id' => 0 ) );
 	}
 
 	/**
@@ -114,18 +111,69 @@ class Shop {
 			);
 		}
 
-		return rest_ensure_response(
-			array(
-				'name'            => self::name(),
-				'phone'           => Settings::get( 'shop_phone' ),
-				'email'           => Settings::get( 'shop_email' ),
-				'address'         => Settings::get( 'shop_address' ),
-				'hours'           => Settings::get( 'shop_hours' ),
-				'social'          => $social,
-				'payment_methods' => self::payment_methods(),
-				'delivery'        => self::delivery(),
-				'wishlist'        => Settings::is_on( 'wishlist' ),
-			)
+		$details = array(
+			'name'            => self::name(),
+			'phone'           => Settings::get( 'shop_phone' ),
+			'email'           => Settings::get( 'shop_email' ),
+			'address'         => Settings::get( 'shop_address' ),
+			'hours'           => Settings::get( 'shop_hours' ),
+			'social'          => $social,
+			'payment_methods' => self::payment_methods(),
+			'bank_coupon'     => Settings::get( 'bank_coupon' ),
+			'delivery'        => self::delivery(),
+			'currency'        => self::currency(),
+			'country'         => self::country(),
+			'placeholder'     => function_exists( 'wc_placeholder_img_src' ) ? wc_placeholder_img_src( 'woocommerce_single' ) : '',
+			'wishlist'        => Settings::is_on( 'wishlist' ),
+			'newsletter'      => Settings::is_on( 'newsletter' ),
+			'contact'         => Settings::is_on( 'contact' ),
+			'signup'          => Settings::is_on( 'signup' ),
+		);
+
+		return rest_ensure_response( $details + Content::all() );
+	}
+
+	/**
+	 * How to write a price, from WooCommerce > Settings > General.
+	 *
+	 * @return array|null Null without WooCommerce.
+	 */
+	public static function currency() {
+		if ( ! function_exists( 'get_woocommerce_currency' ) ) {
+			return null;
+		}
+		return array(
+			'code'               => get_woocommerce_currency(),
+			'position'           => (string) get_option( 'woocommerce_currency_pos', 'left' ),
+			'thousand_separator' => wc_get_price_thousand_separator(),
+			'decimal_separator'  => wc_get_price_decimal_separator(),
+			'decimals'           => wc_get_price_decimals(),
+		);
+	}
+
+	/**
+	 * The shop's own country with its regions, for address forms. WooCommerce's codes, so delivery and tax by region work with them.
+	 *
+	 * @return array|null Null without WooCommerce.
+	 */
+	public static function country() {
+		if ( ! function_exists( 'WC' ) ) {
+			return null;
+		}
+		$code   = WC()->countries->get_base_country();
+		$states = array();
+		foreach ( (array) WC()->countries->get_states( $code ) as $state => $name ) {
+			if ( is_string( $name ) ) {
+				$states[] = array(
+					'code' => (string) $state,
+					'name' => Content::plain( $name ),
+				);
+			}
+		}
+		return array(
+			'code'   => $code,
+			'name'   => Content::plain( WC()->countries->countries[ $code ] ?? $code ),
+			'states' => $states,
 		);
 	}
 

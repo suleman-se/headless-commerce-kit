@@ -46,12 +46,13 @@ class Admin_Page {
 	}
 
 	/**
-	 * Loads the script of the copy buttons.
+	 * Loads the script of the buttons, and WordPress's window for choosing pictures.
 	 *
 	 * @param string $screen Screen being shown.
 	 */
 	public static function add_script( $screen ) {
 		if ( self::SCREEN === $screen ) {
+			wp_enqueue_media();
 			wp_enqueue_script( 'hck-admin', plugins_url( 'assets/admin.js', HCK_FILE ), array(), HCK_VERSION, true );
 		}
 	}
@@ -85,6 +86,8 @@ class Admin_Page {
 			'connect'    => __( 'Connect', 'headless-commerce-kit' ),
 			'features'   => __( 'Features', 'headless-commerce-kit' ),
 			'shop'       => __( 'Shop details', 'headless-commerce-kit' ),
+			'home'       => __( 'Home page', 'headless-commerce-kit' ),
+			'texts'      => __( 'Texts and menus', 'headless-commerce-kit' ),
 			'emails'     => __( 'Emails', 'headless-commerce-kit' ),
 			'protection' => __( 'Protection', 'headless-commerce-kit' ),
 			'backend'    => __( 'Backend-only mode', 'headless-commerce-kit' ),
@@ -211,7 +214,7 @@ class Admin_Page {
 		self::checkbox( 'newsletter', __( 'Newsletter', 'headless-commerce-kit' ), __( 'Visitors can subscribe. The list is under Tools > Newsletter subscribers', 'headless-commerce-kit' ), 'POST /wp-json/wp/v2/subscribe, /wp-json/wc/v3/subscribe' );
 		self::checkbox( 'contact', __( 'Contact form', 'headless-commerce-kit' ), __( 'Visitors can send a message. They are under Tools > Contact messages', 'headless-commerce-kit' ), 'POST /wp-json/wc/v3/contact' );
 		self::text( 'contact_email', __( 'Send contact messages to', 'headless-commerce-kit' ), get_option( 'admin_email' ), '', 'email' );
-		self::checkbox( 'shop_details', __( 'Shop details', 'headless-commerce-kit' ), __( 'The storefront can read the next tab: contact details, how customers can pay, and what delivery costs', 'headless-commerce-kit' ), 'GET /wp-json/hck/v1/shop' );
+		self::checkbox( 'shop_details', __( 'Shop details', 'headless-commerce-kit' ), __( 'The storefront can read the next three tabs: contact details, ways to pay, delivery, home page, texts and menus', 'headless-commerce-kit' ), 'GET /wp-json/hck/v1/shop' );
 		self::end();
 	}
 
@@ -219,6 +222,11 @@ class Admin_Page {
 	 * Shop details: what the storefront shows about the shop.
 	 */
 	private static function tab_shop() {
+		self::heading( __( 'Name and pictures', 'headless-commerce-kit' ) );
+		self::elsewhere( __( 'Name, tagline and icon', 'headless-commerce-kit' ), Shop::name(), 'options-general.php', __( 'Change it in WordPress', 'headless-commerce-kit' ) );
+		self::image( 'shop_logo', __( 'Logo', 'headless-commerce-kit' ), __( 'Empty: your storefront can show the logo of your WordPress theme, or the name.', 'headless-commerce-kit' ) );
+		self::image( 'shop_share_image', __( 'Picture for shared links', 'headless-commerce-kit' ), __( 'Shown when someone shares your shop, such as on WhatsApp or Facebook. Best is 1200 by 630 pixels.', 'headless-commerce-kit' ) );
+
 		self::heading( __( 'Contact details', 'headless-commerce-kit' ), __( 'Your storefront can show these. Leave empty what you do not want to show.', 'headless-commerce-kit' ) );
 		self::text( 'shop_phone', __( 'Phone', 'headless-commerce-kit' ), '+92 300 0000000' );
 		self::text( 'shop_email', __( 'Email', 'headless-commerce-kit' ), 'info@shop.example', '', 'email' );
@@ -235,9 +243,78 @@ class Admin_Page {
 
 		self::heading( __( 'How customers can pay', 'headless-commerce-kit' ), __( 'This comes from WooCommerce, so you change it there: title, description, instructions and bank accounts. What you leave empty is not shown to customers.', 'headless-commerce-kit' ) );
 		self::payment_methods();
+		self::text( 'bank_coupon', __( 'Coupon for bank transfer', 'headless-commerce-kit' ), '', __( 'The code of a WooCommerce coupon. Your storefront adds it by itself when a customer pays by bank transfer. Empty: no discount.', 'headless-commerce-kit' ) );
 
 		self::heading( __( 'What delivery costs', 'headless-commerce-kit' ), __( 'This comes from WooCommerce too.', 'headless-commerce-kit' ) );
 		self::delivery();
+
+		self::heading( __( 'Country and prices', 'headless-commerce-kit' ), __( 'This comes from WooCommerce too. Customers choose one of your country\'s regions, and prices look as you set them there.', 'headless-commerce-kit' ) );
+		$country = Shop::country();
+		$example = function_exists( 'wc_price' ) ? self::plain_price( 1234.5 ) : '';
+		self::elsewhere( __( 'Now', 'headless-commerce-kit' ), $country ? $country['name'] . ', ' . $example : __( 'WooCommerce is not active.', 'headless-commerce-kit' ), 'admin.php?page=wc-settings', __( 'Change it in WooCommerce', 'headless-commerce-kit' ) );
+		self::end();
+	}
+
+	/**
+	 * Home page: what your storefront shows there.
+	 */
+	private static function tab_home() {
+		self::heading( __( 'Top of the page', 'headless-commerce-kit' ), __( 'Leave empty what you do not want to show.', 'headless-commerce-kit' ) );
+		self::text( 'home_heading', __( 'Heading', 'headless-commerce-kit' ), '' );
+		self::text( 'home_subheading', __( 'Second line', 'headless-commerce-kit' ), '' );
+		self::textarea( 'home_text', __( 'Text', 'headless-commerce-kit' ), '', '', 3 );
+		self::text( 'home_button', __( 'Text on the button', 'headless-commerce-kit' ), __( 'Shop now', 'headless-commerce-kit' ) );
+		self::text( 'home_button_link', __( 'The button opens', 'headless-commerce-kit' ), '/search', __( 'A page of your storefront, starting with a slash, or a full address.', 'headless-commerce-kit' ) );
+		self::slides();
+
+		self::heading( __( 'Categories', 'headless-commerce-kit' ), __( 'Tick the ones to show. Their names, texts, pictures and order come from Products > Categories.', 'headless-commerce-kit' ) );
+		self::text( 'home_categories_heading', __( 'Heading', 'headless-commerce-kit' ), '' );
+		self::textarea( 'home_categories_text', __( 'Text', 'headless-commerce-kit' ), '', '', 2 );
+		self::categories();
+
+		self::heading( __( 'Products', 'headless-commerce-kit' ) );
+		self::text( 'home_products_heading', __( 'Heading', 'headless-commerce-kit' ), '' );
+		self::textarea( 'home_products_text', __( 'Text', 'headless-commerce-kit' ), '', '', 2 );
+		self::choice(
+			'home_products',
+			__( 'Show', 'headless-commerce-kit' ),
+			array(
+				'newest'   => __( 'The newest products', 'headless-commerce-kit' ),
+				'featured' => __( 'Featured products: those with a star in the products list', 'headless-commerce-kit' ),
+				'sale'     => __( 'Products on sale', 'headless-commerce-kit' ),
+				'popular'  => __( 'The most sold products', 'headless-commerce-kit' ),
+				'none'     => __( 'No products', 'headless-commerce-kit' ),
+			)
+		);
+		self::number( 'home_products_count', __( 'How many', 'headless-commerce-kit' ) );
+
+		self::heading( __( 'In search engines', 'headless-commerce-kit' ), __( 'How Google shows your home page. Empty: the name of your shop and its tagline.', 'headless-commerce-kit' ) );
+		self::text( 'home_seo_title', __( 'Title', 'headless-commerce-kit' ), '', __( 'Up to about 60 characters.', 'headless-commerce-kit' ) );
+		self::textarea( 'home_seo_text', __( 'Text', 'headless-commerce-kit' ), '', __( 'Up to about 160 characters.', 'headless-commerce-kit' ), 2 );
+		self::end();
+	}
+
+	/**
+	 * Texts and menus: what is on every page.
+	 */
+	private static function tab_texts() {
+		self::heading( __( 'Menus and pages', 'headless-commerce-kit' ), __( 'WordPress has its own places for these.', 'headless-commerce-kit' ) );
+		self::elsewhere( __( 'Menus', 'headless-commerce-kit' ), __( 'Make a menu, then tick where your storefront shows it: at the top or at the bottom of every page. For a page that only your storefront has, use a custom link such as /track-order.', 'headless-commerce-kit' ), 'nav-menus.php', __( 'Open the menus', 'headless-commerce-kit' ) );
+		self::elsewhere( __( 'Pages', 'headless-commerce-kit' ), __( 'Such as "About us" or your terms. The "Excerpt" of a page is its text in search engines.', 'headless-commerce-kit' ), 'edit.php?post_type=page', __( 'Open the pages', 'headless-commerce-kit' ) );
+
+		self::heading( __( 'Bottom of every page', 'headless-commerce-kit' ), __( 'Leave empty what you do not want to show.', 'headless-commerce-kit' ) );
+		self::textarea( 'footer_text', __( 'About your shop', 'headless-commerce-kit' ), '', '', 4 );
+		self::text( 'footer_note', __( 'Last line', 'headless-commerce-kit' ), '{year} {site}. ' . __( 'All rights reserved.', 'headless-commerce-kit' ), __( 'You can use {year} and {site}.', 'headless-commerce-kit' ) );
+
+		self::heading( __( 'Newsletter', 'headless-commerce-kit' ), __( 'Beside the field for the email address, while the newsletter is switched on under Features.', 'headless-commerce-kit' ) );
+		self::text( 'newsletter_heading', __( 'Heading', 'headless-commerce-kit' ), '' );
+		self::textarea( 'newsletter_text', __( 'Text', 'headless-commerce-kit' ), '', '', 2 );
+
+		self::heading( __( 'Filters', 'headless-commerce-kit' ), __( 'Tick the product attributes by which customers can filter, such as colour and size. Leave out those that only you should see.', 'headless-commerce-kit' ) );
+		self::ticks( 'filters', wp_list_pluck( Content::attributes(), 'attribute_label', 'attribute_id' ), 'edit.php?post_type=product&page=product_attributes' );
+
+		self::heading( __( 'Every product', 'headless-commerce-kit' ) );
+		self::textarea( 'product_note', __( 'Note', 'headless-commerce-kit' ), '', __( 'Such as that colours can look different on a screen.', 'headless-commerce-kit' ), 3 );
 		self::end();
 	}
 
@@ -293,6 +370,8 @@ class Admin_Page {
 		self::checkbox( 'lock', __( 'Backend-only mode', 'headless-commerce-kit' ), __( 'Close the public pages', 'headless-commerce-kit' ) );
 		self::checkbox( 'redirect_enabled', __( 'Redirect', 'headless-commerce-kit' ), __( 'Send visitors to the frontend URL instead of showing a 404 page', 'headless-commerce-kit' ) );
 		self::text( 'product_page', __( 'Product page', 'headless-commerce-kit' ), '/product/{id}', __( 'Where your storefront shows one product, with {id} for its number or {slug} for its name in links. The redirect then opens that product. Empty: it opens the frontend URL.', 'headless-commerce-kit' ) );
+		self::text( 'category_page', __( 'Category page', 'headless-commerce-kit' ), '/category/{slug}', __( 'The same for a product category.', 'headless-commerce-kit' ) );
+		self::text( 'text_page', __( 'Text page', 'headless-commerce-kit' ), '/{slug}', __( 'The same for a page written in WordPress. With it, "View page" opens the page in your storefront.', 'headless-commerce-kit' ) );
 		self::text( 'custom_message_title', __( '404 page title', 'headless-commerce-kit' ), $texts['title'] );
 		self::text( 'custom_message_heading', __( '404 page heading', 'headless-commerce-kit' ), $texts['heading'] );
 		self::textarea( 'custom_message_description', __( '404 page text', 'headless-commerce-kit' ), $texts['description'] );
@@ -432,6 +511,147 @@ class Admin_Page {
 			__( 'Price', 'headless-commerce-kit' ),
 			'<p style="margin-top:0">' . esc_html( $text ) . '</p><p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=wc-settings&tab=shipping' ) ) . '">' . esc_html__( 'Change it in WooCommerce', 'headless-commerce-kit' ) . '</a></p>'
 		);
+	}
+
+	/**
+	 * Something that is set on another screen: what it is now, and a button to that screen.
+	 *
+	 * @param string $label  Row heading.
+	 * @param string $text   What to say.
+	 * @param string $screen Address of the screen, below wp-admin.
+	 * @param string $button Text on the button.
+	 */
+	private static function elsewhere( $label, $text, $screen, $button ) {
+		self::row( $label, '<p style="margin-top:0">' . esc_html( $text ) . '</p><p><a class="button" href="' . esc_url( admin_url( $screen ) ) . '">' . esc_html( $button ) . '</a></p>' );
+	}
+
+	/**
+	 * A picture's row.
+	 *
+	 * @param string $key   Setting.
+	 * @param string $label Row heading.
+	 * @param string $help  Help text.
+	 */
+	private static function image( $key, $label, $help = '' ) {
+		self::row( $label, self::image_field( self::name( $key ), Settings::get( $key ) ), $help );
+	}
+
+	/**
+	 * The field that holds a picture. Its buttons open WordPress's media library.
+	 *
+	 * @param string $name Name of the form field.
+	 * @param int    $id   The picture now.
+	 * @return string
+	 */
+	private static function image_field( $name, $id ) {
+		$url = $id ? wp_get_attachment_image_url( $id, 'medium' ) : '';
+		return sprintf(
+			'<div data-hck-image><input type="hidden" name="%s" value="%s"><img src="%s" alt="" style="display:block;max-width:240px;max-height:160px;margin-bottom:8px;background:#fff;border:1px solid #dcdcde"%s> <button type="button" class="button" style="vertical-align:middle" data-hck-choose="%s">%s</button> <button type="button" class="button-link button-link-delete" style="vertical-align:middle" data-hck-clear%s>%s</button></div>',
+			esc_attr( $name ),
+			esc_attr( $url ? $id : '' ),
+			esc_url( $url ),
+			$url ? '' : ' hidden',
+			esc_attr__( 'Use this picture', 'headless-commerce-kit' ),
+			esc_html__( 'Choose a picture', 'headless-commerce-kit' ),
+			$url ? '' : ' hidden',
+			esc_html__( 'Remove the picture', 'headless-commerce-kit' )
+		);
+	}
+
+	/**
+	 * The home page's slide show: a list the administrator can add to, sort and shorten.
+	 */
+	private static function slides() {
+		$list = '';
+		foreach ( Settings::get( 'home_slides' ) as $number => $slide ) {
+			$list .= self::slide( $number, $slide );
+		}
+		$empty = array_fill_keys( array( 'image', 'title', 'text', 'link' ), '' );
+
+		self::row(
+			__( 'Pictures', 'headless-commerce-kit' ),
+			'<input type="hidden" name="' . esc_attr( self::name( 'home_slides' ) ) . '" value=""><div data-hck-list data-hck-most="' . esc_attr( Settings::MOST_SLIDES ) . '">' . $list . '</div><template id="hck-slide">' . self::slide( '__number__', $empty ) . '</template><button type="button" class="button" data-hck-add="hck-slide"' . disabled( count( Settings::get( 'home_slides' ) ) >= Settings::MOST_SLIDES, true, false ) . '>' . esc_html__( 'Add a picture', 'headless-commerce-kit' ) . '</button>',
+			/* translators: %d: number of pictures */
+			sprintf( __( 'With more than one, customers can go through them. Up to %d.', 'headless-commerce-kit' ), Settings::MOST_SLIDES )
+		);
+	}
+
+	/**
+	 * One slide.
+	 *
+	 * @param int|string $number Its place in the form.
+	 * @param array      $slide  Picture, title, text and link.
+	 * @return string
+	 */
+	private static function slide( $number, $slide ) {
+		$name   = self::name( 'home_slides' ) . '[' . $number . ']';
+		$fields = '';
+		foreach (
+			array(
+				'title' => array( __( 'Title on the picture', 'headless-commerce-kit' ), '' ),
+				'text'  => array( __( 'Text below the title', 'headless-commerce-kit' ), '' ),
+				'link'  => array( __( 'Opens', 'headless-commerce-kit' ), '/search' ),
+			) as $field => list( $label, $placeholder )
+		) {
+			$fields .= sprintf(
+				'<p><label>%s<br><input type="text" class="regular-text" name="%s" value="%s" placeholder="%s"></label></p>',
+				esc_html( $label ),
+				esc_attr( $name . '[' . $field . ']' ),
+				esc_attr( $slide[ $field ] ),
+				esc_attr( $placeholder )
+			);
+		}
+		return '<div class="card" style="margin:0 0 12px" data-hck-item>' . self::image_field( $name . '[image]', $slide['image'] ) . $fields
+			. '<p><button type="button" class="button" style="vertical-align:middle" data-hck-up>' . esc_html__( 'Move up', 'headless-commerce-kit' ) . '</button> <button type="button" class="button-link button-link-delete" style="vertical-align:middle" data-hck-remove>' . esc_html__( 'Remove this slide', 'headless-commerce-kit' ) . '</button></p></div>';
+	}
+
+	/**
+	 * A box for each product category.
+	 */
+	private static function categories() {
+		$names = array();
+		foreach ( Content::categories() as $category ) {
+			$names[ $category->term_id ] = Content::plain( $category->name ) . ( get_term_meta( $category->term_id, 'thumbnail_id', true ) ? '' : ' ' . __( '(no picture yet)', 'headless-commerce-kit' ) );
+		}
+		self::ticks( 'home_categories', $names, 'edit-tags.php?taxonomy=product_cat&post_type=product' );
+	}
+
+	/**
+	 * A row with boxes to tick, for things that are made in WooCommerce.
+	 *
+	 * @param string $key   Setting.
+	 * @param array  $names Name of each id.
+	 * @param string $page  Where they are made, below /wp-admin/.
+	 */
+	private static function ticks( $key, $names, $page ) {
+		$name  = self::name( $key );
+		$boxes = '';
+		foreach ( $names as $id => $label ) {
+			$boxes .= sprintf(
+				'<label style="display:block;margin-bottom:6px"><input type="checkbox" name="%s[]" value="%d"%s> %s</label>',
+				esc_attr( $name ),
+				$id,
+				checked( in_array( $id, Settings::get( $key ), true ), true, false ),
+				esc_html( $label )
+			);
+		}
+		$link = taxonomy_exists( 'product_cat' ) ? '<p><a class="button" href="' . esc_url( admin_url( $page ) ) . '">' . esc_html__( 'Change them in WooCommerce', 'headless-commerce-kit' ) . '</a></p>' : '';
+		self::row( __( 'Show', 'headless-commerce-kit' ), '<input type="hidden" name="' . esc_attr( $name ) . '" value="">' . $boxes . $link );
+	}
+
+	/**
+	 * A row with one of a few choices.
+	 *
+	 * @param string $key     Setting.
+	 * @param string $label   Row heading.
+	 * @param array  $choices Text of each value.
+	 */
+	private static function choice( $key, $label, $choices ) {
+		$options = '';
+		foreach ( $choices as $value => $text ) {
+			$options .= '<option value="' . esc_attr( $value ) . '"' . selected( Settings::get( $key ), $value, false ) . '>' . esc_html( $text ) . '</option>';
+		}
+		self::row( $label, '<select id="' . esc_attr( 'hck-' . $key ) . '" name="' . esc_attr( self::name( $key ) ) . '">' . $options . '</select>', '', 'hck-' . $key );
 	}
 
 	/**

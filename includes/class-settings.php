@@ -79,6 +79,7 @@ class Settings {
 		'wishlist_size'          => array( 100, 1, 100 ),
 		'contact_per_hour'       => array( 5, 1, 100 ),
 		'visitor_per_hour'       => array( 20, 1, 1000 ),
+		'home_products_count'    => array( 4, 1, 24 ),
 		'post_revisions_limit'   => array( 5, 1, 50 ),
 	);
 
@@ -95,14 +96,41 @@ class Settings {
 	const EMAILS = array( 'contact_email', 'shop_email' );
 
 	/**
+	 * Paths of the storefront's pages for one product, category or text page, each with a placeholder.
+	 */
+	const PATHS = array( 'product_page', 'category_page', 'text_page' );
+
+	/**
+	 * Lists of ids, ticked on the settings page: product categories and product attributes.
+	 */
+	const IDS = array( 'home_categories', 'filters' );
+
+	/**
+	 * Pictures of the media library, by id.
+	 */
+	const IMAGES = array( 'shop_logo', 'shop_share_image' );
+
+	/**
+	 * Settings with a few possible values. The first is the starting one.
+	 */
+	const CHOICES = array(
+		'home_products' => array( 'newest', 'featured', 'sale', 'popular', 'none' ),
+	);
+
+	/**
+	 * The most pictures in the home page's slide show. Hardly anyone looks at more.
+	 */
+	const MOST_SLIDES = 10;
+
+	/**
 	 * Texts of one line.
 	 */
-	const LINES = array( 'custom_message_title', 'custom_message_heading', 'welcome_subject', 'reset_subject', 'shop_phone' );
+	const LINES = array( 'custom_message_title', 'custom_message_heading', 'welcome_subject', 'reset_subject', 'shop_phone', 'bank_coupon', 'home_heading', 'home_subheading', 'home_button', 'home_categories_heading', 'home_products_heading', 'home_seo_title', 'newsletter_heading', 'footer_note' );
 
 	/**
 	 * Texts of several lines.
 	 */
-	const TEXTS = array( 'custom_message_description', 'welcome_message', 'reset_message', 'shop_address', 'shop_hours' );
+	const TEXTS = array( 'custom_message_description', 'welcome_message', 'reset_message', 'shop_address', 'shop_hours', 'home_text', 'home_categories_text', 'home_products_text', 'home_seo_text', 'newsletter_text', 'footer_text', 'product_note' );
 
 	/**
 	 * Every setting with its starting value.
@@ -110,9 +138,10 @@ class Settings {
 	 * @return array
 	 */
 	public static function defaults() {
-		$empty = array_merge( self::URLS, self::EMAILS, self::LINES, self::TEXTS, array( 'webhook_secret', 'shop_whatsapp', 'product_page' ) );
+		$empty = array_merge( self::URLS, self::EMAILS, self::PATHS, self::LINES, self::TEXTS, array( 'webhook_secret', 'shop_whatsapp', 'home_button_link' ) );
+		$lists = array_merge( array( 'allowed_origins', 'home_slides' ), self::IDS );
 
-		return self::FLAGS + array_map( 'current', self::NUMBERS ) + array_fill_keys( $empty, '' ) + array( 'allowed_origins' => array() );
+		return self::FLAGS + array_map( 'current', self::NUMBERS + self::CHOICES ) + array_fill_keys( $empty, '' ) + array_fill_keys( self::IMAGES, 0 ) + array_fill_keys( $lists, array() );
 	}
 
 	/**
@@ -255,7 +284,8 @@ class Settings {
 			array( self::URLS, array( __CLASS__, 'sanitize_url' ) ),
 			array( self::EMAILS, 'sanitize_email' ),
 			array( self::LINES, 'sanitize_text_field' ),
-			array( self::TEXTS, 'sanitize_textarea_field' ),
+			array( self::TEXTS, array( __CLASS__, 'sanitize_lines' ) ),
+			array( array( 'home_button_link' ), array( __CLASS__, 'sanitize_link' ) ),
 		);
 		foreach ( $cleaners as list( $keys, $cleaner ) ) {
 			foreach ( $keys as $key ) {
@@ -271,8 +301,29 @@ class Settings {
 		if ( isset( $input['shop_whatsapp'] ) ) {
 			$clean['shop_whatsapp'] = self::sanitize_whatsapp( $input['shop_whatsapp'], $clean['shop_whatsapp'] );
 		}
-		if ( isset( $input['product_page'] ) ) {
-			$clean['product_page'] = self::sanitize_product_page( $input['product_page'], $clean['product_page'] );
+		foreach ( self::PATHS as $key ) {
+			if ( isset( $input[ $key ] ) ) {
+				$clean[ $key ] = self::sanitize_path( $input[ $key ], $clean[ $key ] );
+			}
+		}
+		foreach ( self::IMAGES as $key ) {
+			if ( isset( $input[ $key ] ) ) {
+				$clean[ $key ] = absint( $input[ $key ] );
+			}
+		}
+		foreach ( self::CHOICES as $key => $choices ) {
+			if ( isset( $input[ $key ] ) && in_array( $input[ $key ], $choices, true ) ) {
+				$clean[ $key ] = $input[ $key ];
+			}
+		}
+		// The page sends an empty text in front of a list: without it, nobody could empty one.
+		foreach ( self::IDS as $key ) {
+			if ( isset( $input[ $key ] ) ) {
+				$clean[ $key ] = array_values( array_unique( array_filter( array_map( 'absint', (array) $input[ $key ] ) ) ) );
+			}
+		}
+		if ( isset( $input['home_slides'] ) ) {
+			$clean['home_slides'] = self::sanitize_slides( $input['home_slides'] );
 		}
 
 		// An empty field means "keep the saved one". The storefront compares the secret byte for
@@ -318,17 +369,67 @@ class Settings {
 	}
 
 	/**
-	 * Cleans the path of the storefront's product pages. Without a placeholder every product would lead to the same page.
+	 * Cleans a text of several lines. Browsers send other line ends than WordPress writes, which would look like a change.
+	 *
+	 * @param mixed $value Text.
+	 * @return string
+	 */
+	private static function sanitize_lines( $value ) {
+		return str_replace( "\r\n", "\n", sanitize_textarea_field( $value ) );
+	}
+
+	/**
+	 * Cleans a link to a page of the storefront, such as /search, or to another website.
+	 *
+	 * @param string $link Submitted link.
+	 * @return string
+	 */
+	private static function sanitize_link( $link ) {
+		$link = trim( $link );
+		if ( '' === $link || '/' === $link[0] || preg_match( '#^https?://#i', $link ) ) {
+			return esc_url_raw( $link );
+		}
+		return esc_url_raw( '/' . $link );
+	}
+
+	/**
+	 * Cleans the slide show. A slide without a picture cannot be shown, so it is not kept.
+	 *
+	 * @param mixed $slides Submitted slides.
+	 * @return array
+	 */
+	private static function sanitize_slides( $slides ) {
+		$clean = array();
+		foreach ( array_filter( (array) $slides, 'is_array' ) as $slide ) {
+			$slide = array_filter( $slide, 'is_scalar' ) + array_fill_keys( array( 'image', 'title', 'text', 'link' ), '' );
+			$image = absint( $slide['image'] );
+			if ( $image ) {
+				$clean[] = array(
+					'image' => $image,
+					'title' => sanitize_text_field( $slide['title'] ),
+					'text'  => sanitize_text_field( $slide['text'] ),
+					'link'  => self::sanitize_link( (string) $slide['link'] ),
+				);
+			} elseif ( '' !== trim( $slide['title'] . $slide['text'] . $slide['link'] ) ) {
+				self::report( 'hck_slide_without_picture', __( 'A slide without a picture was not saved. Choose a picture for it.', 'headless-commerce-kit' ) );
+			}
+		}
+		return array_slice( $clean, 0, self::MOST_SLIDES );
+	}
+
+	/**
+	 * Cleans the path of the storefront's pages of one kind. Without a placeholder every one would lead to the same page.
 	 *
 	 * @param string $path  Submitted path.
 	 * @param string $saved The saved one, kept when the new one cannot work.
 	 * @return string
 	 */
-	private static function sanitize_product_page( $path, $saved ) {
+	private static function sanitize_path( $path, $saved ) {
 		$path = preg_replace( '/\s/', '', sanitize_text_field( $path ) );
 
 		if ( '' !== $path && ( '/' !== $path[0] || ! preg_match( '/\{(id|slug)\}/', $path ) ) ) {
-			self::report( 'hck_invalid_product_page', __( 'The product page was not saved. Start it with a slash and put {id} or {slug} in it, such as /product/{id}.', 'headless-commerce-kit' ) );
+			/* translators: %s: the path that was not saved */
+			self::report( 'hck_invalid_path', sprintf( __( 'This address was not saved: %s. Start it with a slash and put {id} or {slug} in it, such as /product/{id}.', 'headless-commerce-kit' ), $path ) );
 			return $saved;
 		}
 		return $path;

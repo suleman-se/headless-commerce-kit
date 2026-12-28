@@ -82,25 +82,32 @@ class Lock {
 	}
 
 	/**
-	 * Where a visitor goes: the product they asked for, when the settings say where the storefront shows it, or the
-	 * storefront's own start page.
+	 * Where a visitor goes: the product, category or page they asked for, when the settings say where the storefront shows it,
+	 * or the storefront's own start page.
 	 *
 	 * @param string $frontend Address of the storefront.
 	 * @param string $path     Requested path, with its query.
 	 * @return string
 	 */
 	private static function storefront_page( $frontend, $path ) {
-		$page    = Settings::get( 'product_page' );
-		$product = get_queried_object();
-		if ( ! $page || ! is_singular( 'product' ) || 'publish' !== get_post_status( $product ) ) {
+		$shown = get_queried_object();
+		$page  = '';
+		if ( is_singular( 'product' ) && 'publish' === get_post_status( $shown ) ) {
+			$page = Settings::get( 'product_page' );
+		} elseif ( is_page() && 'publish' === get_post_status( $shown ) && ! in_array( $shown->ID, Content::shop_pages(), true ) ) {
+			$page = Settings::get( 'text_page' );
+		} elseif ( is_tax( 'product_cat' ) ) {
+			$page = Settings::get( 'category_page' );
+		}
+		if ( ! $page ) {
 			return $frontend;
 		}
 
 		$url = untrailingslashit( $frontend ) . strtr(
 			$page,
 			array(
-				'{id}'   => $product->ID,
-				'{slug}' => $product->post_name,
+				'{id}'   => get_queried_object_id(),
+				'{slug}' => $shown->post_name ?? $shown->slug,
 			)
 		);
 

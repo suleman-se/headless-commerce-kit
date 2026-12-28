@@ -4,8 +4,8 @@ A WordPress plugin that makes WordPress and WooCommerce the backend of a headles
 Vue or anything else that can make a web request.
 
 It adds what a storefront needs and WooCommerce's own API leaves out: sign-in and sign-up for customers, password reset,
-wishlist, newsletter, contact form, shop details, and signed messages when something changes. Everything is set on one page
-in WordPress. No code, and nothing to add to `wp-config.php`.
+wishlist, newsletter, contact form, the shop's own texts, pictures and menus, and signed messages when something changes.
+Everything is set on one page in WordPress. No code, and nothing to add to `wp-config.php`.
 
 - [What you need](#what-you-need)
 - [Install](#install)
@@ -138,12 +138,16 @@ of your own, in a cookie that scripts cannot read. PHP code can check a token wi
 
 ### Shop details
 
-What a shop owner fills in once, in WordPress, and your storefront shows. The first part comes from the **Shop details** tab,
-the rest from WooCommerce's settings for payments and shipping.
+What a shop owner fills in once, in WordPress, and your storefront shows: name, logo, menus, home page, texts, contact details and
+prices. So none of it has to be in your storefront's code.
 
 ```json
 {
   "name": "Lamp & Co",
+  "tagline": "Light for every room",
+  "logo": { "url": "https://cms.shop.example/logo.png", "width": 600, "height": 200, "alt": "Lamp & Co" },
+  "icon": "https://cms.shop.example/icon-192x192.png",
+  "share_image": null,
   "phone": "+92 300 0000000",
   "email": "info@shop.example",
   "address": "1 Test Street\nLahore",
@@ -167,12 +171,72 @@ the rest from WooCommerce's settings for payments and shipping.
       ]
     }
   ],
+  "bank_coupon": "",
   "delivery": { "price": 250, "free_from": 10000 },
-  "wishlist": true
+  "currency": { "code": "PKR", "position": "left_space", "thousand_separator": ",", "decimal_separator": ".", "decimals": 0 },
+  "country": { "code": "PK", "name": "Pakistan", "states": [{ "code": "PB", "name": "Punjab" }] },
+  "placeholder": "https://cms.shop.example/placeholder.webp",
+  "menus": {
+    "header": [
+      {
+        "label": "Lamps",
+        "type": "category",
+        "slug": "lamps",
+        "url": "",
+        "new_tab": false,
+        "items": []
+      }
+    ],
+    "footer": []
+  },
+  "shop_pages": ["shop", "cart", "checkout", "my-account"],
+  "filters": ["color", "size"],
+  "home": {
+    "heading": "Light up your home",
+    "subheading": "",
+    "text": "",
+    "button": { "label": "See all lamps", "link": "/products" },
+    "slides": [
+      {
+        "image": { "url": "https://cms.shop.example/desk.jpg", "width": 1200, "height": 800, "alt": "A desk lamp" },
+        "title": "Desk lamps",
+        "text": "",
+        "link": "/lamps"
+      }
+    ],
+    "categories": { "heading": "", "text": "", "slugs": ["lamps"] },
+    "products": { "heading": "New", "text": "", "show": "newest", "count": 4 },
+    "seo": { "title": "", "text": "" }
+  },
+  "texts": {
+    "footer": "",
+    "footer_note": "{year} {site}. All rights reserved.",
+    "newsletter_heading": "",
+    "newsletter_text": "",
+    "product_note": ""
+  },
+  "wishlist": true,
+  "newsletter": false,
+  "contact": false,
+  "signup": true
 }
 ```
 
-- **What is not filled in is empty.** Skip it, instead of showing a label with nothing behind it.
+- **What is not filled in is empty**, or `null` for a picture. Skip it, instead of showing a label with nothing behind it.
+- `name`, `tagline` and `icon` are WordPress's own, from **Settings → General**.
+- `logo` is the one on the Shop details tab, or else the theme's.
+- `menus` are made under **Appearance → Menus**, and ticked for the top or the bottom of the storefront. `type` says what an entry
+  leads to: `page`, `category` or `product` with a `slug`, `shop`, `cart`, `checkout` or `account` for WooCommerce's own pages, or
+  `link` with a `url` as it was typed. `items` holds what is below it.
+- `shop_pages` are the pages WooCommerce made for itself. Leave them out when you list or show the pages of WordPress: your storefront
+  has its own cart and checkout.
+- `filters` are the product attributes by which customers may filter. A shop can have others, such as a supplier, that only it should see.
+- `home.products.show` is `newest`, `featured`, `sale`, `popular` or `none`.
+- `home.seo` is the title and text of the home page in search engines.
+- `texts.footer_note` can hold `{year}` and `{site}`. Your storefront fills them in, so the year is right in a kept copy too.
+- `currency` and `country` are from **WooCommerce → Settings → General**. `states` are WooCommerce's codes: send them in an address, so
+  that delivery and tax by region work. It is empty for a country without them.
+- `bank_coupon` is the code of a WooCommerce coupon your storefront applies when a customer pays by bank transfer.
 - `payment_methods` holds the ways to pay that are switched on, in WooCommerce's order. `description` and `instructions` are
   HTML, without scripts. WooCommerce itself shows the description at checkout, and the instructions and bank accounts once the
   order is placed.
@@ -180,7 +244,13 @@ the rest from WooCommerce's settings for payments and shipping.
 - `delivery` is what a flat rate costs in the shop's own country, and the order value from which it is free. It is `null` when
   WooCommerce has no fixed price, and `free_from` is `null` when delivery is never free.
 - `network` is `facebook`, `instagram`, `tiktok`, `youtube`, `x` or `whatsapp`.
-- `wishlist` says whether the wishlist is switched on. When it is `false`, don't show hearts and links to it.
+- `wishlist`, `newsletter`, `contact` and `signup` say whether a feature is switched on. When one is `false`, don't show it.
+- A large answer can be made smaller: `?_fields=payment_methods` gives only that part.
+
+### Pages
+
+Texts such as "About us" are WordPress's own pages: `GET /wp/v2/pages?slug=about`. The plugin gives pages the **Excerpt** field, which
+you can use as the text for search engines, and sends `page.updated` when one changes.
 
 ### Wishlist
 
@@ -220,7 +290,8 @@ When something changes, WordPress sends a message to your webhook URL, so your s
 |---|---|---|
 | `product.created`, `product.updated`, `product.deleted` | A product changed, also when a sale changes its stock | WooCommerce's own |
 | `product_category.created`, `product_category.updated`, `product_category.deleted` | A product category changed. For a new slug, `deleted` is sent for the old one too | `id`, `name`, `slug`, `parent`, `description`, `count` |
-| `shop.updated` | A contact detail, a social link or the price of delivery changed, or the wishlist was switched on or off | `id`: always `0` |
+| `page.updated` | A published page changed, appeared or is gone | `id`, `slug` |
+| `shop.updated` | Something in the [shop details](#shop-details) changed: a setting, a menu, the name, the currency, the price of delivery | `id`: always `0` |
 | `headless_commerce_kit.test` | Somebody pressed **Send a test** | `id`: always `0` |
 
 Every message is signed. Check that before you believe it:
@@ -245,7 +316,7 @@ export async function POST(request) {
 
 Good to know:
 
-- Category and shop messages are sent at once. **Product messages wait in WooCommerce's queue** and arrive within about a
+- Category, page and shop messages are sent at once. **Product messages wait in WooCommerce's queue** and arrive within about a
   minute. The queue only moves when somebody visits WordPress or your storefront's cart, so on a quiet shop it can take longer.
 - Changing a payment text or bank account sends no message. Ask for the shop details when you need them, and don't keep those.
 - WooCommerce's first ping of a new webhook is not signed. You can refuse it.
@@ -258,13 +329,16 @@ Under **Settings → Headless Commerce Kit**:
 |---|---|
 | Connect | Addresses, keys, the settings file, webhooks, and development mode |
 | Features | Switch sign-in, sign-up, password reset, wishlist, newsletter, contact form and shop details on or off |
-| Shop details | Phone, email, address, opening hours, social links. Shows what WooCommerce says about payment and delivery |
+| Shop details | Logo, picture for shared links, phone, email, address, opening hours, social links, coupon for bank transfer. Shows what WordPress and WooCommerce say about the name, payment, delivery, country and prices |
+| Home page | Heading, text, button, pictures, which categories and products to show, and the text for search engines |
+| Texts and menus | Text at the bottom of every page, newsletter, a note for every product, and the filters. Links to the menus and pages |
 | Emails | Your own welcome and password reset emails |
 | Protection | How many attempts are allowed, and for how long an account is locked |
-| Backend-only mode | Close WordPress's own public pages, and send visitors to your storefront. With **Product page** filled in, a product's link opens that product there |
+| Backend-only mode | Close WordPress's own public pages, and send visitors to your storefront. With the paths of your pages filled in, a link to a product, category or page opens it there |
 
 **Product page** is the path of one product on your storefront, with `{id}` for its number or `{slug}` for its name in links, such as
-`/product/{id}`. What comes after the `?` in a link, such as `utm_source`, goes along.
+`/product/{id}`. **Category page** and **Text page** are the same for a product category and for a page of WordPress, with `{id}` or
+`{slug}`. What comes after the `?` in a link, such as `utm_source`, goes along.
 
 Newsletter, contact form and backend-only mode start switched off. The lists are under **Tools → Newsletter subscribers** and
 **Tools → Contact messages**.

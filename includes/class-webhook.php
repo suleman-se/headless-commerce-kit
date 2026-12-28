@@ -17,6 +17,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Webhook {
 
 	/**
+	 * Messages for the end of this request.
+	 *
+	 * @var array
+	 */
+	private static $waiting = array();
+
+	/**
 	 * Whether there is somewhere to send to.
 	 *
 	 * @return bool
@@ -54,5 +61,28 @@ class Webhook {
 				'blocking' => $wait,
 			)
 		);
+	}
+
+	/**
+	 * Sends a message when this request has saved everything. The same one only once, however often it is asked for.
+	 *
+	 * @param string $topic Topic.
+	 * @param array  $data  What to tell.
+	 */
+	public static function send_later( $topic, $data ) {
+		if ( ! self::$waiting ) {
+			add_action( 'shutdown', array( __CLASS__, 'send_waiting' ) );
+		}
+		self::$waiting[ $topic . wp_json_encode( $data ) ] = array( $topic, $data );
+	}
+
+	/**
+	 * Sends the messages that waited.
+	 */
+	public static function send_waiting() {
+		foreach ( self::$waiting as list( $topic, $data ) ) {
+			self::send( $topic, $data );
+		}
+		self::$waiting = array();
 	}
 }

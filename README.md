@@ -1,14 +1,48 @@
+<p align="center">
+  <img src="docs/images/banner.webp" width="100%" alt="A heading typed in WordPress on the left, and the same heading in the Lamp & Co shop on the right">
+</p>
+
 # Headless Commerce Kit
 
-A WordPress plugin that makes WordPress and WooCommerce the backend of a headless storefront, built with Next.js, React,
-Vue or anything else that can make a web request.
+**WordPress is the back office. The shop is yours to build.** This plugin turns WordPress and WooCommerce into the backend of a storefront made with Next.js,
+React, Vue or anything else that can make a web request.
 
-It adds what a storefront needs and WooCommerce's own API leaves out: sign-in and sign-up for customers, password reset,
-wishlist, newsletter, contact form, the shop's own texts, pictures and menus, and signed messages when something changes.
+[Install](#install) · [Connect your storefront](#connect-your-storefront) · [Every feature, step by step](docs/GUIDE.md) · [What is new](CHANGELOG.md)
+
+WordPress 6.0+ · WooCommerce 7.4+ · PHP 7.4+ · GPL-2.0-or-later
+
+## What it adds
+
+WooCommerce's own API covers products, orders and the cart. A shop needs more than that:
+
+| For customers | For the shop's team | For whoever builds the storefront |
+|---|---|---|
+| Sign-up, sign-in and password reset | The shop's texts, logo, pictures, home page and menus, typed in WordPress | One request that returns all of it: [`GET /hck/v1/shop`](#shop-details) |
+| A wishlist that follows them to every device | Lists of subscribers and contact messages, and emails in the shop's own words | [Signed messages](#webhooks) when a product, category, page or setting changes |
+| Newsletter and contact form | Switches for every feature | A finished `.env` file with every address and key, at the press of a button |
+| Error messages a person can understand | Links in WordPress that open the real shop | Limits against guessed passwords and spam |
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/connect.webp" alt="The Connect tab: address of the storefront, webhook URL, a button to send a test"></td>
+    <td width="50%"><img src="docs/images/features.webp" alt="The Features tab: a checkbox for sign-in, sign-up, password reset, wishlist, newsletter and contact form"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Connect once.</b> Two addresses, <b>Make the file</b>, <b>Send a test</b>. It says whether it works.</td>
+    <td valign="top"><b>Switch on what you use.</b> The rest is off, and its address answers nobody.</td>
+  </tr>
+</table>
+
 Everything is set on one page in WordPress. No code, and nothing to add to `wp-config.php`.
+
+**First time here, and not a developer?** [The guide](docs/GUIDE.md) needs no technical knowledge. The rest of this page is for those who build and host the
+storefront.
+
+## On this page
 
 - [What you need](#what-you-need)
 - [Install](#install)
+- [On any host](#on-any-host)
 - [Connect your storefront](#connect-your-storefront)
 - [Call it from your storefront](#call-it-from-your-storefront)
 - [The cart](#the-cart)
@@ -30,6 +64,7 @@ Everything is set on one page in WordPress. No code, and nothing to add to `wp-c
 
 - WooCommerce is needed for sign-up, cart, checkout, payments, delivery and webhooks. The rest works without it.
 - A live site needs `https`: WooCommerce accepts its API keys over `https` only.
+- WooCommerce sets more of its own: 11.4 needs WordPress 7.1. Give PHP 256 MB of memory: with 128 MB, WP-CLI stopped in our test.
 - Your storefront needs a server part, such as a Next.js route. The keys must never reach the browser.
 
 ## Install
@@ -44,6 +79,41 @@ Everything is set on one page in WordPress. No code, and nothing to add to `wp-c
 
 Don't use GitHub's own "Download ZIP". It names the folder after the branch, and WordPress would treat the next version as
 another plugin.
+
+3. Go to **Settings → Permalinks**, choose anything except "Plain", and press **Save Changes**, even if it is chosen already. On Apache, only this button writes
+   the `.htaccess` file. The command `wp rewrite` does not, and then every address of the API answers `404`.
+
+With WP-CLI: `wp plugin install headless-commerce-kit.zip --activate`.
+
+## On any host
+
+The plugin needs nothing special, but the host around it has to be right:
+
+| | What to set |
+|---|---|
+| Memory | `define( 'WP_MEMORY_LIMIT', '256M' );` in `wp-config.php` |
+| Apache, LiteSpeed | The `.htaccess` file that **Settings → Permalinks → Save Changes** writes. It also passes on the `Authorization` header, without which WooCommerce refuses its API keys. If a host drops the header all the same: `CGIPassAuth On` |
+| nginx | `try_files $uri $uri/ /index.php?$args;` in `location /`, and `client_max_body_size 32m;` for photos |
+| CDN and cache plugins | They must not keep anything under `/wp-json/`. The plugin tells them so for its own answers, but the pages at `/wp/v2/pages` are WordPress's. In LiteSpeed Cache, switch **Cache REST API** off |
+| Firewall | All requests of your storefront come from its server's one address. Don't let a limit for one visitor stop it |
+| Queue | WooCommerce's messages about products move when somebody visits. On a quiet site, call `/wp-cron.php` every minute with a cron job |
+| Email | An SMTP plugin, and the SPF and DKIM records of your mail service |
+| Time zone | **Settings → General**. Planned products and sales, and the hour on orders, follow it |
+
+Your storefront's server must send the visitor's real address in `X-Visitor-IP`. Behind a proxy of your own, take it from a header that the proxy overwrites
+(`proxy_set_header X-Forwarded-For $remote_addr;` in nginx), not from one the visitor can send along.
+
+**Move to another host or address:** settings, keys, wishlists, subscribers and messages are in WordPress's database.
+
+```bash
+wp db export shop.sql                      # On the old host. Copy wp-content/uploads too
+wp db import shop.sql                      # On the new one, with the same plugins installed
+wp search-replace 'https://old.example' 'https://new.example' --all-tables --skip-columns=guid
+```
+
+Then save the permalinks, correct the addresses on the **Connect** tab, press **Make the file**, give it to your storefront, and press **Send a test**.
+
+**Back up** the database and `wp-content/uploads` every day.
 
 ## Connect your storefront
 
@@ -236,6 +306,7 @@ prices. So none of it has to be in your storefront's code.
 - `texts.footer_note` can hold `{year}` and `{site}`. Your storefront fills them in, so the year is right in a kept copy too.
 - `currency` and `country` are from **WooCommerce → Settings → General**. `states` are WooCommerce's codes: send them in an address, so
   that delivery and tax by region work. It is empty for a country without them.
+- `placeholder` is WooCommerce's picture for products without one.
 - `bank_coupon` is the code of a WooCommerce coupon your storefront applies when a customer pays by bank transfer.
 - `payment_methods` holds the ways to pay that are switched on, in WooCommerce's order. `description` and `instructions` are
   HTML, without scripts. WooCommerce itself shows the description at checkout, and the instructions and bank accounts once the
@@ -288,10 +359,11 @@ When something changes, WordPress sends a message to your webhook URL, so your s
 
 | `X-WC-Webhook-Topic` | When | Body |
 |---|---|---|
-| `product.created`, `product.updated`, `product.deleted` | A product changed, also when a sale changes its stock | WooCommerce's own |
-| `product_category.created`, `product_category.updated`, `product_category.deleted` | A product category changed. For a new slug, `deleted` is sent for the old one too | `id`, `name`, `slug`, `parent`, `description`, `count` |
-| `page.updated` | A published page changed, appeared or is gone | `id`, `slug` |
-| `shop.updated` | Something in the [shop details](#shop-details) changed: a setting, a menu, the name, the currency, the price of delivery | `id`: always `0` |
+| `product.created`, `product.updated`, `product.deleted` | A product changed, also when a sale changes its stock, or a scheduled product is published | WooCommerce's own. `deleted` has only the `id`. For a size or colour, `id` is its own and `parent_id` the product's |
+| `product_category.created`, `product_category.updated`, `product_category.deleted` | A product category changed, also when only its picture did. For a new slug, `deleted` is sent for the old one too | `id`, `name`, `slug`, `parent`, `description`, `count` |
+| `product_attribute.updated` | The choices of an attribute changed, such as the name of a colour or the order of the sizes | `id`, and `slug` such as `color` |
+| `page.updated` | A published page changed, appeared or is gone. For a new slug, it is sent for the old one too | `id`, `slug` |
+| `shop.updated` | Something in the [shop details](#shop-details) changed: a setting, a menu, the name, the currency, the price of delivery, the description of the logo. Also when a page, product or category in a menu gets another name | `id`: always `0` |
 | `headless_commerce_kit.test` | Somebody pressed **Send a test** | `id`: always `0` |
 
 Every message is signed. Check that before you believe it:
@@ -316,7 +388,7 @@ export async function POST(request) {
 
 Good to know:
 
-- Category, page and shop messages are sent at once. **Product messages wait in WooCommerce's queue** and arrive within about a
+- Category, attribute, page and shop messages are sent at once. **Product messages wait in WooCommerce's queue** and arrive within about a
   minute. The queue only moves when somebody visits WordPress or your storefront's cart, so on a quiet shop it can take longer.
 - Changing a payment text or bank account sends no message. Ask for the shop details when you need them, and don't keep those.
 - WooCommerce's first ping of a new webhook is not signed. You can refuse it.
@@ -387,7 +459,10 @@ To keep a key out of the database, set it in `wp-config.php`: `HCK_STOREFRONT_KE
 | "This endpoint only answers the storefront" | The `X-Storefront-Key` header is missing or wrong |
 | A CORS error in the browser | The exact address, with or without `www`, must be on the Connect tab. A live site takes only `https` |
 | WooCommerce answers `401` to its own API key | Use `https`. On your own computer, switch on development mode |
-| Every address answers `404` | Settings → Permalinks: choose anything except "Plain" |
+| Every address answers `404` | Settings → Permalinks: choose anything except "Plain", and press **Save Changes**. On nginx, see [On any host](#on-any-host) |
+| "Sorry, you cannot list resources" with a right key | The server drops the `Authorization` header. See [On any host](#on-any-host) |
+| "Allowed memory size exhausted" | WooCommerce needs more memory. See [On any host](#on-any-host) |
+| A changed page still shows the old text | A cache keeps `/wp-json/wp/v2/pages`. See [On any host](#on-any-host) |
 | Messages don't arrive | Press **Send a test**: it says what is wrong. Then press Save, which switches on again what WooCommerce switched off |
 | "Too many attempts" for real customers | Many people on one network count as one visitor. Raise the numbers on the Protection tab |
 | Emails don't arrive | WordPress sends them. Set up an SMTP plugin, and send its test email |
@@ -413,8 +488,8 @@ To keep a key out of the database, set it in `wp-config.php`: `HCK_STOREFRONT_KE
   ```
 
 - For a new version, change it in three places: twice in `headless-commerce-kit.php`, and as "Stable tag" in `readme.txt`. Add
-  what changed to the changelog there.
-- `readme.txt` is the text for wordpress.org and WordPress's own plugin page. When behaviour changes, change both.
+  what changed to the changelog there, and to `CHANGELOG.md` with the date. Then tag it, such as `v1.5.1`.
+- `readme.txt` is the text for wordpress.org and WordPress's own plugin page. When behaviour changes, change it, this page and [the guide](docs/GUIDE.md).
 
 Deleting the plugin removes its settings and keys. Contact messages, newsletter subscribers, wishlists, and the API keys and
 webhooks in WooCommerce stay. A customer's wishlist is deleted with their account.

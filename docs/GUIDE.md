@@ -3,7 +3,7 @@
 For people who use this plugin for the first time. Each part says what a feature does, how to switch it on, how to see that it works, and what to do if
 it doesn't. You need no code for any of it.
 
-Building the storefront? The addresses, answers and messages are in the [README](../README.md).
+Building the storefront? The addresses and answers are in [Call it from your storefront](API.md), the messages in [Webhooks](WEBHOOKS.md).
 
 - [The idea](#the-idea)
 - [Install it](#install-it)
